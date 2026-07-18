@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>How to validate EU and UK VAT numbers before zero-rating a B2B sale | VAT Number Validator (EU &amp; UK)</title>
+<meta name="description" content="Validate EU &amp; UK VAT numbers by API: instant checksum checks plus live VIES and HMRC lookups returning company name and address. Batch cleaning included.">
+<link rel="canonical" href="https://parrotapi.github.io/vat-number-validator/">
+<meta property="og:title" content="How to validate EU and UK VAT numbers before zero-rating a B2B sale">
+<meta property="og:description" content="Validate EU &amp; UK VAT numbers by API: instant checksum checks plus live VIES and HMRC lookups returning company name and address. Batch cleaning included.">
+<meta property="og:type" content="article">
+<style>
+  body{max-width:760px;margin:0 auto;padding:2rem 1.2rem;font:16px/1.65 -apple-system,Segoe UI,Roboto,sans-serif;color:#1a1a1a}
+  h1{font-size:2rem;line-height:1.2}h2{margin-top:2rem}
+  pre{background:#0d1117;color:#e6edf3;padding:1rem;border-radius:8px;overflow-x:auto;font-size:13px}
+  code{font-family:ui-monospace,SFMono-Regular,Consolas,monospace}
+  a.cta{display:inline-block;background:#2563eb;color:#fff;padding:.7rem 1.2rem;border-radius:8px;text-decoration:none;font-weight:600}
+  @media(prefers-color-scheme:dark){body{background:#0b0d10;color:#e6edf3}a{color:#6ea8fe}}
+</style>
+</head>
+<body>
+<h1>How to validate EU and UK VAT numbers before zero-rating a B2B sale</h1>
+<p><a class="cta" href="https://rapidapi.com/parrotapi-parrotapi-default/api/vat-number-validator-eu-uk">Get a free API key on RapidAPI →</a></p>
+<h2>Why a well-formed VAT number isn't enough</h2><p>If you sell B2B across an EU border (or between the UK and the EU), you can usually zero-rate the sale under the reverse-charge mechanism — but only if your customer is genuinely VAT-registered. Tax authorities are blunt about this: if the number on the invoice turns out to be invalid or deregistered, the seller is typically liable for the missing VAT, plus interest. A regex check on the format does not protect you, because a syntactically perfect number can belong to a company that deregistered two years ago, or to nobody at all.</p><p>So real validation has two layers: <strong>format and check-digit validation</strong> (is this string even a possible German VAT number?) and <strong>registry validation</strong> (is it actually registered right now, and to whom?). The first is instant and offline; the second requires querying EU VIES for the 27 member states and HMRC for UK numbers — two different services with different formats and different failure modes. This article walks through doing both with the VAT Number Validator API.</p><h2>Step 1: Catch typos instantly with /validate</h2><p>Start with the cheap check. Most VAT number problems are simply typos made at checkout, and most countries embed a check digit that exposes them without any network round-trip to a registry:</p><p><strong>GET /validate?vat=DE136695976&amp;country=DE</strong></p><p>The response tells you whether the number matches the country's format and whether its check digits are consistent — the German algorithm differs from the Italian one, which differs from the Irish one, and the API knows all of them, including Great Britain (GB) and Northern Ireland (XI). If <strong>valid</strong> comes back false here, don't bother calling the registry: show the user an inline error and let them fix the digit they fat-fingered. This is the check you want wired into your checkout form's blur event, because it's fast enough to run on every keystroke pause.</p><p>The API is tolerant of how humans actually type these numbers — <strong>DE 136 695 976</strong>, lowercase prefixes, dots and dashes all normalize to the same number — so you don't need to pre-clean input yourself.</p><h2>Step 2: Confirm registration with /lookup</h2><p>Format-valid is necessary but not sufficient. Before you commit to zero-rating, hit the live registry:</p><p><strong>GET /lookup?vat=DE136695976&amp;country=DE</strong></p><p>This queries VIES for EU numbers and HMRC for GB numbers, and returns whether the number is currently registered along with the <strong>registered company name and address</strong>. Compare that name against what your customer entered — a valid number attached to a completely different company is a classic fraud signal (someone pasting a number they found on a random invoice).</p><p>Store the whole lookup response with the order. If a tax authority later questions the zero-rating, a timestamped registry confirmation showing the number, name, and address at the time of sale is exactly the evidence you want to produce.</p><h2>Step 3: Clean your existing database with /validate-batch</h2><p>The numbers already in your CRM are usually the worst ones — collected over years, never verified. Send them to <strong>/validate-batch</strong> in one call and you get a per-number result, so you can flag every account that needs a corrected number before the next invoicing run instead of discovering them one bounced invoice at a time.</p><h2>Edge cases to watch for</h2><ul><li><strong>Northern Ireland is not Great Britain.</strong> Post-Brexit, XI-prefixed numbers are still validated through the EU system for goods, while GB numbers go through HMRC. The API routes both correctly, but make sure your UI accepts both prefixes.</li><li><strong>Registries have downtime.</strong> Individual VIES member-state backends drop out regularly. When the registry is temporarily unreachable, the response says so explicitly — treat it as "retry later," not "invalid," and fall back to the offline result in the meantime.</li><li><strong>Deregistration happens.</strong> A number you verified at signup can die later. For long-running accounts, re-verify before large invoices or on a periodic batch schedule.</li><li><strong>Some countries return limited data.</strong> Germany, for example, confirms validity via VIES without always releasing the trader name. Handle an empty name field gracefully rather than treating it as a mismatch.</li></ul><h2>FAQ</h2><p><strong>Which countries are supported?</strong> All 27 EU member states, Great Britain, and Northern Ireland. Call <strong>/countries</strong> for the current list with each country's expected format.</p><p><strong>Do I need separate VIES and HMRC integrations?</strong> No — that's the point. One request format, one response shape, routed to the correct official registry.</p><p><strong>Is the data scraped or cached?</strong> Neither. Lookups go straight to the official registries at request time, so a "registered" answer reflects the registry right now.</p>
+<h2>Copy-paste code</h2>
+<p>Calling <code>vat-number-validator-eu-uk.p.rapidapi.com</code> — replace <code>YOUR_RAPIDAPI_KEY</code> with your key.</p>
+<h3>cURL</h3><pre><code>curl --request GET \
+  --url 'https://vat-number-validator-eu-uk.p.rapidapi.com/validate?vat=DE136695976&amp;country=DE' \
+  --header 'X-RapidAPI-Key: YOUR_RAPIDAPI_KEY' \
+  --header 'X-RapidAPI-Host: vat-number-validator-eu-uk.p.rapidapi.com'</code></pre>
+<h3>Python</h3><pre><code>import requests
+
+url = "https://vat-number-validator-eu-uk.p.rapidapi.com/validate"
+querystring = {"vat": "DE136695976", "country": "DE"}
+headers = {
+    "X-RapidAPI-Key": "YOUR_RAPIDAPI_KEY",
+    "X-RapidAPI-Host": "vat-number-validator-eu-uk.p.rapidapi.com",
+}
+
+response = requests.get(url, headers=headers, params=querystring)
+print(response.json())</code></pre>
+<h3>JavaScript (fetch)</h3><pre><code>const url = 'https://vat-number-validator-eu-uk.p.rapidapi.com/validate?vat=DE136695976&amp;country=DE';
+const options = {
+  method: 'GET',
+  headers: {
+    'X-RapidAPI-Key': 'YOUR_RAPIDAPI_KEY',
+    'X-RapidAPI-Host': 'vat-number-validator-eu-uk.p.rapidapi.com',
+  },
+};
+
+const response = await fetch(url, options);
+console.log(await response.json());</code></pre>
+<h3>Node.js (axios)</h3><pre><code>import axios from 'axios';
+
+const options = {
+  method: 'GET',
+  url: 'https://vat-number-validator-eu-uk.p.rapidapi.com/validate',
+  params: {vat: 'DE136695976', country: 'DE'},
+  headers: {
+    'X-RapidAPI-Key': 'YOUR_RAPIDAPI_KEY',
+    'X-RapidAPI-Host': 'vat-number-validator-eu-uk.p.rapidapi.com',
+  },
+};
+
+const { data } = await axios.request(options);
+console.log(data);</code></pre>
+<hr>
+<p>Powered by the <a href="https://rapidapi.com/parrotapi-parrotapi-default/api/vat-number-validator-eu-uk">VAT Number Validator (EU &amp; UK)</a> API on RapidAPI.</p>
+</body>
+</html>
